@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Search Typeahead</title>
+  <style>
+    :root {
+      --bg:#ffffff; --ink:#202124; --mut:#70757a; --line:#dfe1e5;
+      --hover:#f8f9fa; --blue:#1a73e8; --radius:24px;
+      --shadow: 0 1px 6px rgba(32,33,36,.18);
+      --shadow-hover: 0 1px 8px rgba(32,33,36,.28);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin:0; background:var(--bg); color:var(--ink);
+           font-family: arial, "Segoe UI", Roboto, Helvetica, sans-serif;
+           -webkit-font-smoothing: antialiased; }
+
+    .wrap { min-height: 100%; display:flex; flex-direction:column; align-items:center;
+            padding: 0 20px; }
+
+    /* logo / wordmark */
+    .logo { margin-top: 18vh; font-size: 56px; letter-spacing: -2px; font-weight: 500;
+            user-select:none; }
+    .logo .s1{color:#4285f4} .logo .s2{color:#ea4335} .logo .s3{color:#fbbc05}
+    .logo .s4{color:#4285f4} .logo .s5{color:#34a853} .logo .s6{color:#ea4335}
+    .tagline { color: var(--mut); font-size: 13px; margin: 10px 0 26px; text-align:center; }
+
+    /* search box */
+    .searchbar { position: relative; width: 100%; max-width: 584px; }
+    .inputrow { display:flex; align-items:center; gap:12px;
+                border:1px solid var(--line); border-radius: var(--radius);
+                background:#fff; padding: 0 16px; height: 46px;
+                box-shadow: none; transition: box-shadow .18s, border-color .18s; }
+    .inputrow:hover { box-shadow: var(--shadow); border-color: transparent; }
+    .inputrow.focus { box-shadow: var(--shadow-hover); border-color: transparent; }
+    .inputrow.open { border-bottom-left-radius:0; border-bottom-right-radius:0; }
+    .ico { width:20px; height:20px; flex:none; fill: var(--mut); }
+    #q { flex:1; border:none; outline:none; font-size:16px; color:var(--ink);
+         background:transparent; height:100%; }
+    #q::placeholder { color:#9aa0a6; }
+    .clear { color:var(--mut); cursor:pointer; font-size:20px; line-height:1; padding:0 4px;
+             display:none; }
+
+    /* dropdown attached under the box */
+    .dropdown { position:absolute; top:46px; left:0; right:0; z-index:5;
+                background:#fff; border:1px solid var(--line); border-top:none;
+                border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius);
+                overflow:hidden; box-shadow: var(--shadow-hover); padding: 6px 0; }
+    .item { padding: 8px 18px; display:flex; align-items:center; gap:12px; cursor:pointer;
+            font-size:15px; }
+    .item:hover, .item.active { background: var(--hover); }
+    .item .q { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .item .c { color: var(--mut); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .item .pico { width:16px; height:16px; fill:#9aa0a6; flex:none; }
+
+    /* buttons */
+    .buttons { display:flex; justify-content:center; gap:12px; margin-top: 28px; }
+    button { font-family: inherit; font-size: 14px; color:#3c4043; cursor:pointer;
+             background:#f8f9fa; border:1px solid #f8f9fa; border-radius: 4px;
+             padding: 0 18px; height: 36px; transition: border-color .12s, box-shadow .12s; }
+    button:hover { border-color:#dadce0; box-shadow: 0 1px 1px rgba(0,0,0,.1); color:#202124; }
+    #go { background:#1a73e8; border-color:#1a73e8; color:#fff; }
+    #go:hover { background:#1b66c9; border-color:#1b66c9; box-shadow: var(--shadow); }
+
+    /* mode toggle + source badge */
+    .row { display:flex; align-items:center; justify-content:center; gap:18px; margin: 26px 0 0;
+           flex-wrap:wrap; }
+    .modes label { color: var(--mut); font-size: 13px; margin-right: 4px; cursor:pointer; }
+    .modes input { accent-color: var(--blue); vertical-align: -1px; }
+    .badge { font-size: 12px; padding: 4px 12px; border-radius: 999px; border:1px solid var(--line);
+             color: var(--mut); background:#fff; }
+    .badge.hit { color:#fff; background: #34a853; border-color: #34a853; }
+    .badge.miss { color: var(--blue); border-color: var(--blue); }
+
+    .status { min-height: 18px; font-size: 13px; color: var(--mut); margin: 12px 0 0; text-align:center; }
+    .status.err { color:#d93025; }
+    .answer { margin: 12px auto 0; max-width: 584px; padding: 12px 18px; border-radius: 12px;
+              background:#e8f0fe; color:#1967d2; font-size: 14px; display:none; text-align:center; }
+
+    /* trending card */
+    .card { margin: 40px auto 60px; width:100%; max-width: 584px;
+            background:#fff; border:1px solid var(--line); border-radius: 12px; padding: 18px 22px; }
+    .card h2 { font-size: 12px; margin: 0 0 12px; color: var(--mut);
+               text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+    .trend { display:flex; justify-content:space-between; align-items:center; padding: 9px 0; font-size:14px; }
+    .trend + .trend { border-top: 1px solid var(--line); }
+    .trend .s { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="logo">
+      <span class="s1">S</span><span class="s2">e</span><span class="s3">a</span><span class="s4">r</span><span class="s5">c</span><span class="s6">h</span>
+    </div>
+    <div class="tagline">Distributed cache · consistent hashing · trie top-k · write-back batching · recency trending</div>
+
+    <div class="searchbar">
+      <div id="inputrow" class="inputrow">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
+        <input id="q" type="text" placeholder="Start typing…" autocomplete="off" spellcheck="false" />
+        <span id="clear" class="clear">&times;</span>
+      </div>
+      <div id="dropdown" class="dropdown" style="display:none"></div>
+    </div>
+
+    <div class="buttons">
+      <button id="go">Search</button>
+    </div>
+
+    <div class="row">
+      <span class="modes">
+        <label><input type="radio" name="mode" value="count"> all-time count</label>
+        <label><input type="radio" name="mode" value="hybrid" checked> hybrid (recency)</label>
+      </span>
+      <span id="source" class="badge">—</span>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="answer" class="answer"></div>
+
+    <div class="card">
+      <h2>Trending now</h2>
+      <div id="trending"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
